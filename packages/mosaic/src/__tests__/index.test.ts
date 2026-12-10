@@ -461,6 +461,22 @@ describe('Mosaic ComputeSDK provider', () => {
     ]);
   });
 
+  it('writes a file larger than one files request in 8 MiB pieces, appending after the first', async () => {
+    const piece = 8 * 1024 * 1024;
+    const calls = gateway({
+      'POST /v1/sandboxes': () => json({ id: 'sbx-put', state: 'running' }),
+      'PUT /v1/sandboxes/sbx-put/files/content': (body) =>
+        json({ path: body.path, content_base64: '', size: Buffer.from(body.content_base64, 'base64').length }),
+    });
+
+    const sandbox = await mosaic(config).sandbox.create();
+    await sandbox.filesystem.writeFile('/workspace/big', 'a'.repeat(2 * piece + 3));
+
+    const puts = calls.filter((call) => call.method === 'PUT').map((call) => call.body);
+    expect(puts.map((body) => [Buffer.from(body.content_base64, 'base64').length, body.append ?? false]))
+      .toEqual([[piece, false], [piece, true], [3, true]]);
+  });
+
   it('reads through a symlink the files API refuses to follow', async () => {
     const calls = gateway({
       'POST /v1/sandboxes': () => json({ id: 'sbx-link', state: 'running' }),

@@ -40,9 +40,9 @@ const BUILD_POLL_INTERVAL_MS = 2_000;
 // anything else goes through the shell instead.
 const FILE_API_ROOTS = ['/workspace', '/tmp', '/app', '/opt', '/mnt'];
 const FILE_API_PREFIXES = ['/home/', '/shared/'];
-/** One files-API read range carries at most 8 MiB; write in 6 MiB pieces below it. */
+/** One files-API call carries at most 8 MiB; read ranges and write pieces use all of it. */
 const FILE_CHUNK_BYTES = 8 * 1024 * 1024;
-const FILE_WRITE_PIECE_BYTES = 6 * 1024 * 1024;
+const FILE_WRITE_PIECE_BYTES = FILE_CHUNK_BYTES;
 const FILE_MAX_BYTES = 256 * 1024 * 1024;
 /** Exec bodies are capped at 64 KiB; a shell write above this stages through /tmp. */
 const INLINE_WRITE_MAX_BYTES = 32 * 1024;
@@ -790,7 +790,7 @@ async function readViaFilesApi(sandbox: MosaicSandbox, path: string): Promise<Bu
   return Buffer.concat(parts);
 }
 
-/** Writes in place in 6 MiB pieces (truncating then appending) to preserve inode/owner/mode. */
+/** Writes in place in 8 MiB pieces (truncating then appending) to preserve inode/owner/mode. */
 async function writeViaFilesApi(sandbox: MosaicSandbox, path: string, bytes: Buffer): Promise<void> {
   if (bytes.length > FILE_MAX_BYTES) {
     throw new Error(`Failed to write ${path}: content is ${bytes.length} bytes; max is ${FILE_MAX_BYTES}`);
